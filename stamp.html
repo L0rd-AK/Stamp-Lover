@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stamp Maker</title>
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: #1a1a1a;
+            color: #e0d8c8;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 2rem 1rem;
+            gap: 1.5rem;
+        }
+
+        h1 {
+            font-size: 1rem;
+            letter-spacing: 0.3em;
+            text-transform: uppercase;
+            color: #a89880;
+            font-weight: normal;
+        }
+
+        #drop-zone {
+            width: 340px;
+            border: 1px dashed #555;
+            border-radius: 6px;
+            padding: 1.75rem;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+            background: #252525;
+            font-size: 13px;
+            color: #888;
+            user-select: none;
+        }
+
+        #drop-zone:hover,
+        #drop-zone.drag-over {
+            border-color: #a89880;
+            background: #2e2a25;
+            color: #c8b89a;
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        #controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            width: 340px;
+            align-items: flex-end;
+        }
+
+        .ctrl {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            flex: 1;
+            min-width: 120px;
+        }
+
+        .ctrl label {
+            font-size: 10px;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: #666;
+        }
+
+        select,
+        input[type=range] {
+            background: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 4px;
+            color: #ccc;
+            padding: 6px 8px;
+            font-size: 12px;
+            font-family: inherit;
+            width: 100%;
+        }
+
+        input[type=range] {
+            padding: 4px 0;
+            cursor: pointer;
+        }
+
+        #preview-area {
+            width: 100%;
+            max-width: 500px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 220px;
+            background: repeating-conic-gradient(#2a2a2a 0% 25%, #232323 0% 50%) 0 0 / 16px 16px;
+            border-radius: 8px;
+            padding: 2rem;
+        }
+
+        #stamp-canvas {
+            display: none;
+            max-width: 100%;
+        }
+
+        #placeholder {
+            color: #555;
+            font-size: 13px;
+        }
+
+        #download-btn {
+            padding: 10px 28px;
+            background: transparent;
+            border: 1px solid #a89880;
+            color: #a89880;
+            font-family: inherit;
+            font-size: 12px;
+            letter-spacing: 0.2em;
+            text-transform: uppercase;
+            cursor: pointer;
+            border-radius: 4px;
+            transition: background 0.2s, color 0.2s;
+        }
+
+        #download-btn:hover:not(:disabled) {
+            background: #a89880;
+            color: #1a1a1a;
+        }
+
+        #download-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>✦ Stamp Maker</h1>
+
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"
+            style="display:block;margin:0 auto 0.6rem;opacity:0.5">
+            <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4M17 8l-5-5-5 5M12 3v12" />
+        </svg>
+        Drop image here, click to browse, or paste<br>
+        <span style="font-size:11px;opacity:0.6">JPG · PNG · Ctrl+V</span>
+    </div>
+    <input type="file" id="file-input" accept="image/jpeg,image/png">
+
+    <div id="controls">
+        <div class="ctrl">
+            <label>Aspect ratio</label>
+            <select id="ratio-sel">
+                <option value="4:5">4 : 5 &nbsp;standard</option>
+                <option value="3:4">3 : 4 &nbsp;tall</option>
+                <option value="1:1">1 : 1 &nbsp;square</option>
+                <option value="5:4">5 : 4 &nbsp;wide</option>
+            </select>
+        </div>
+        <div class="ctrl">
+            <label>Perf size &nbsp;<span id="perf-val">11</span>px</label>
+            <input type="range" id="perf-size" min="6" max="20" value="11" step="1">
+        </div>
+    </div>
+
+    <div id="preview-area">
+        <span id="placeholder">Upload an image to begin</span>
+        <canvas id="stamp-canvas"></canvas>
+    </div>
+
+    <button id="download-btn" disabled>⬇ Download PNG</button>
+
+    <script>
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const canvas = document.getElementById('stamp-canvas');
+        const ctx = canvas.getContext('2d');
+        const dlBtn = document.getElementById('download-btn');
+        const placeholder = document.getElementById('placeholder');
+        const perfValEl = document.getElementById('perf-val');
+
+        let loadedImg = null;
+
+        dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+        dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+        dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); loadFile(e.dataTransfer.files[0]); });
+        fileInput.addEventListener('change', () => loadFile(fileInput.files[0]));
+        document.getElementById('ratio-sel').addEventListener('input', redraw);
+        document.getElementById('perf-size').addEventListener('input', () => {
+            perfValEl.textContent = document.getElementById('perf-size').value;
+            redraw();
+        });
+
+        /* ── Ctrl+V paste support ── */
+        document.addEventListener('paste', e => {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            for (const item of items) {
+                if (item.type.startsWith('image/')) {
+                    const file = item.getAsFile();
+                    if (file) { flashPaste(); loadFile(file); }
+                    break;
+                }
+            }
+        });
+
+        function flashPaste() {
+            dropZone.style.borderColor = '#a89880';
+            dropZone.style.background = '#2e2a25';
+            const prev = dropZone.innerHTML;
+            dropZone.innerHTML = '<span style="color:#c8b89a;font-size:13px">✓ Image pasted</span>';
+            setTimeout(() => {
+                dropZone.innerHTML = prev;
+                dropZone.style.borderColor = '';
+                dropZone.style.background = '';
+            }, 1200);
+        }
+
+        function loadFile(file) {
+            if (!file || !file.type.match(/image\/(jpeg|png|gif|webp|bmp)/)) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const i = new Image();
+                i.onload = () => { loadedImg = i; redraw(); };
+                i.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function parseRatio(s) {
+            const [w, h] = s.split(':').map(Number);
+            return w / h;
+        }
+
+        function cropDraw(image, tCtx, dx, dy, dw, dh) {
+            const ia = image.width / image.height;
+            const da = dw / dh;
+            let sx, sy, sw, sh;
+            if (ia > da) {
+                sh = image.height; sw = sh * da;
+                sx = (image.width - sw) / 2; sy = 0;
+            } else {
+                sw = image.width; sh = sw / da;
+                sx = 0; sy = (image.height - sh) / 2;
+            }
+            tCtx.drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh);
+        }
+
+        /*
+          Strategy: draw image on offscreen canvas, then punch holes
+          using globalCompositeOperation = 'destination-out'.
+          Each perforation is a filled circle centred exactly ON the edge,
+          so exactly half the circle is inside (removed from image)
+          and half is outside (already transparent) — giving the classic
+          stamp-tooth look with clean, uniform, evenly spaced holes.
+        */
+        function punchPerfs(offCtx, W, H, r) {
+            // gap between adjacent hole edges (tight but not touching)
+            const gap = Math.round(r * 0.7);
+            const step = r * 2 + gap;
+
+            // Evenly distribute N holes centred along edge length L
+            // Returns array of centre coordinates
+            function centres(L) {
+                const n = Math.max(1, Math.floor((L - r * 2) / step));
+                const used = n * step - gap;   // total span of holes+gaps
+                const start = (L - used) / 2 + r;
+                const pts = [];
+                for (let i = 0; i < n; i++) pts.push(start + i * step);
+                return pts;
+            }
+
+            offCtx.save();
+            offCtx.globalCompositeOperation = 'destination-out';
+            offCtx.fillStyle = 'black';
+
+            const hPts = centres(W);
+            const vPts = centres(H);
+
+            function dot(cx, cy) {
+                offCtx.beginPath();
+                offCtx.arc(cx, cy, r, 0, Math.PI * 2);
+                offCtx.fill();
+            }
+
+            // Holes straddle each edge — centre ON the edge line
+            hPts.forEach(x => { dot(x, 0); dot(x, H); });  // top & bottom
+            vPts.forEach(y => { dot(0, y); dot(W, y); });  // left & right
+
+            offCtx.restore();
+        }
+
+        function redraw() {
+            if (!loadedImg) return;
+
+            const ratio = parseRatio(document.getElementById('ratio-sel').value);
+            const perfR = parseInt(document.getElementById('perf-size').value);
+
+            const W = 360;
+            const H = Math.round(W / ratio);
+
+            // Off-screen canvas
+            const off = document.createElement('canvas');
+            off.width = W;
+            off.height = H;
+            const offCtx = off.getContext('2d');
+
+            // Step 1: draw image
+            cropDraw(loadedImg, offCtx, 0, 0, W, H);
+
+            // Step 2: punch holes
+            punchPerfs(offCtx, W, H, perfR);
+
+            // Step 3: render to visible canvas
+            canvas.width = W;
+            canvas.height = H;
+            ctx.clearRect(0, 0, W, H);
+            ctx.drawImage(off, 0, 0);
+
+            placeholder.style.display = 'none';
+            canvas.style.display = 'block';
+            dlBtn.disabled = false;
+        }
+
+        dlBtn.addEventListener('click', () => {
+            const out = document.createElement('canvas');
+            out.width = canvas.width; out.height = canvas.height;
+            out.getContext('2d').drawImage(canvas, 0, 0);
+            const a = document.createElement('a');
+            a.download = 'stamp.png';
+            a.href = out.toDataURL('image/png');
+            a.click();
+        });
+    </script>
+</body>
+
+</html>
