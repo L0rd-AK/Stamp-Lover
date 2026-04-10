@@ -8,6 +8,7 @@ import UserModel from "@/models/User";
 import { LoginSchema } from "@/schemas/index";
 
 const authConfig = {
+  trustHost: true,
   pages: {
     signIn: "/login",
   },
@@ -112,7 +113,24 @@ const authConfig = {
     },
     async session({ session, token }) {
       if (session.user) {
+        let resolvedId = token.id ? String(token.id) : "";
+
+        if (!resolvedId && token.email) {
+          await connectDB();
+          const dbUser = await UserModel.findOne({
+            email: token.email.toLowerCase(),
+          }).select("_id");
+
+          if (dbUser) {
+            resolvedId = dbUser._id.toString();
+            token.id = resolvedId;
+          }
+        }
+
         session.user.id = String(token.id ?? "");
+        if (resolvedId) {
+          session.user.id = resolvedId;
+        }
         session.user.name = token.name ?? "";
         session.user.email = token.email ?? "";
         session.user.image = typeof token.picture === "string" ? token.picture : null;
