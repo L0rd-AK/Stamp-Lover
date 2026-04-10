@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 
 import { Footer } from "@/components/layout/Footer";
 import { Navbar } from "@/components/layout/Navbar";
@@ -27,6 +28,7 @@ export default function RootLayout({
               <Footer />
             </div>
           </div>
+          <Analytics />
         </Providers>
       </body>
     </html>
