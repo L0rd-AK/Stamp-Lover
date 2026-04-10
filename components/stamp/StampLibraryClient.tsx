@@ -90,8 +90,7 @@ export function StampLibraryClient({
             key={stamp._id}
             type="button"
             onClick={() => setSelectedStamp(stamp)}
-            onTouchEnd={() => setSelectedStamp(stamp)}
-            className={`relative w-full cursor-pointer touch-manipulation overflow-hidden text-left ${aspectClassMap[stamp.aspectRatio]}`}
+            className={`relative w-full cursor-pointer touch-pan-y overflow-hidden text-left ${aspectClassMap[stamp.aspectRatio]}`}
             aria-label="Open stamp details"
             title="View stamp details"
           >
