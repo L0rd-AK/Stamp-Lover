@@ -9,6 +9,7 @@ import { LoginSchema } from "@/schemas/index";
 
 const authConfig = {
   trustHost: true,
+  secret: process.env.AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
   pages: {
     signIn: "/login",
   },

@@ -10,7 +10,7 @@ export default async function ProtectedLayout({
 }) {
   const session = await auth();
 
-  if (!session?.user?.id) {
+  if (!session?.user || (!session.user.id && !session.user.email)) {
     redirect("/login");
   }
 
